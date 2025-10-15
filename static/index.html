@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Guitar Tuner MVP</title>
+  <style>
+    body { font-family: sans-serif; text-align: center; margin-top: 50px; }
+    #note { font-size: 64px; font-weight: bold; }
+    #freq { font-size: 24px; }
+    #bar { width: 300px; height: 10px; background: #ddd; margin: 20px auto; position: relative; }
+    #marker { width: 5px; height: 20px; background: #333; position: absolute; top: -5px; left: 50%; }
+  </style>
+</head>
+<body>
+  <h1>🎸 Simple Guitar Tuner</h1>
+  <div id="note">--</div>
+  <div id="freq">0 Hz</div>
+  <div id="bar"><div id="marker"></div></div>
+  <button id="start">Start Tuner</button>
+
+  <script>
+    let ws;
+    const marker = document.getElementById("marker");
+    const note = document.getElementById("note");
+    const freq = document.getElementById("freq");
+    const startBtn = document.getElementById("start");
+
+    startBtn.onclick = async () => {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const audioCtx = new AudioContext();
+      const source = audioCtx.createMediaStreamSource(stream);
+      const processor = audioCtx.createScriptProcessor(2048, 1, 1);
+
+      ws = new WebSocket("ws://127.0.0.1:8000/tuner");
+
+      processor.onaudioprocess = e => {
+        if (ws.readyState === WebSocket.OPEN) {
+          const input = e.inputBuffer.getChannelData(0);
+          ws.send(input.buffer);
+        }
+      };
+
+      source.connect(processor);
+      processor.connect(audioCtx.destination);
+
+      ws.onmessage = msg => {
+        const data = JSON.parse(msg.data);
+        note.textContent = data.note;
+        freq.textContent = `${data.frequency} Hz`;
+        marker.style.left = `${50 + data.cents}px`;
+      };
+    };
+  </script>
+</body>
+</html>
